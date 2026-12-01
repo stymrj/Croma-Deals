@@ -223,7 +223,7 @@
 
   const KEY = P.key;
   const defaults = Object.assign({
-    theme: 'auto', view: 'grid', sort: 'score', minDisc: 30, band: '', depth: 3,
+    theme: 'dark', view: 'grid', sort: 'score', minDisc: 30, band: '', depth: 3,
     stockOnly: true, favs: [], hidden: [], list: {}, prices: {}, lastScan: 0,
     smartFilter: false, pin: ''
   }, P.defaults);
@@ -442,7 +442,7 @@
   const CSS = `
 :host{all:initial}
 *{box-sizing:border-box;margin:0}
-.app{--bg:#f4f6f8;--sf:#fff;--sf2:#f1f5f9;--tx:#0f1111;--mt:#565959;--bd:#e2e8f0;--pr:#058552;--pr2:#046c42;--ac:#058552;--on:#fff;--hd:#fff;--ok:#058552;--hot:#cc0c39;--pl:#cbd5e1;
+.app{--bg:#f4f6f8;--sf:#fff;--sf2:#f1f5f9;--tx:#0f1111;--mt:#565959;--bd:#e2e8f0;--pr:#058552;--pr2:#046c42;--ac:#12daa8;--on:#fff;--hd:#fff;--ok:#058552;--hot:#cc0c39;--pl:#cbd5e1;
  position:absolute;inset:0;background:var(--bg);color:var(--tx);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 .app.dark{--bg:#0d0f14;--sf:#161920;--sf2:#1e222b;--tx:#eef0f4;--mt:#9097a6;--bd:#2a2f3a;--pr:#2fbf71;--pr2:#27a862;--ac:#2fbf71;--on:#0d0f14;--hd:#161920;--ok:#2fbf71;--hot:#ff5a6e;--pl:#3a404c}
 button,input,select{font:inherit;color:inherit}
@@ -658,6 +658,11 @@ kbd{border:1px solid var(--bd);border-radius:5px;padding:0 5px;font-size:11px;fo
  .picker{top:auto;bottom:0;left:0;transform:none;width:100%;max-height:88%;border-radius:20px 20px 0 0}
  .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
+/* store skin */
+.app{--bg:#f2f4f5;--sf:#fff;--sf2:#eef1f3;--tx:#0f1111;--mt:#565c63;--bd:#dfe3e7;--pr:#00806a;--pr2:#006a58;--ac:#12daa8;--on:#0b0f14;--ok:#00806a;--hot:#d4183a;--sel:#e0faf3;--hbg:#11161f;--htx:#fff;--hmt:#9aa4b2;--hib:rgba(255,255,255,.16);--mk:#12daa8;--mkt:#0b0f14;--hsb:#12daa8;--hsbt:#0b0f14}
+.app.dark{--bg:#0b0f14;--sf:#141a22;--sf2:#1c232d;--tx:#eef2f6;--mt:#98a3b1;--bd:#29313c;--pr:#12daa8;--pr2:#4fe8c2;--ac:#12daa8;--on:#0b0f14;--ok:#12daa8;--hot:#ff5a6e;--sel:#10342d;--hbg:#0b0f14}
+header{background:var(--hbg);color:var(--htx);border-bottom:0;box-shadow:0 2px 8px rgba(0,0,0,.14)}header .logo small,header .flag{color:var(--hmt)}header .flag{background:var(--hib)}header .logo .mk{background:var(--mk);color:var(--mkt)}header .ib,header .hb{background:var(--hib);color:var(--htx);border-color:transparent}header .ib:hover,header .hb:hover{background:var(--hib);filter:brightness(1.15)}header .search input{background:#fff;color:#111;border-color:transparent}header .search input:focus{background:#fff;border-color:var(--hsb)}header .sb{background:var(--hsb);color:var(--hsbt)}header .dot{box-shadow:none}
+.card,.btn,.sb,.ib,.hb,.chip,.search input,.tabs button,.pill,.fld{border-radius:3px}.card:hover{border-color:var(--ac)}
 `;
   root.innerHTML = '<style>' + CSS + '</style><div class="app" id="app"></div>';
   const app = root.getElementById('app');
