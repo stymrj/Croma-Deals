@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Panel has its own Croma look: dark theme by default, black header, teal accents, sharp corners. Light and dark themes both updated; features unchanged.
 - Items Croma can't deliver to your pincode (no stores in `stockFlag`, shown on Croma as "Not available for your pincode") are now marked unavailable and hidden by default.
 - Opening the panel starts a scan right away instead of showing the category picker; Scan rescans the saved categories, and categories are chosen from the menu.
 - One filter bar above the results: Category, Brand, Price, Discount, Sort, "Available at my pincode", deal count and Reset. Spec chips, quick picks, Saved only and New only are removed; the sidebar is now a slide-out menu for pincode, Smart filter and tools.
