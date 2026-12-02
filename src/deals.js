@@ -532,6 +532,7 @@ header{display:flex;align-items:center;gap:10px;padding:0 16px;height:60px;flex:
 .search input{width:100%;height:38px;border:1px solid var(--bd);border-radius:8px;padding:0 44px 0 38px;background:var(--sf2);color:var(--tx);outline:0;font-size:13px;transition:border-color .15s,background .15s}
 .search input:focus{border-color:var(--pr);background:var(--sf)}
 .search input::placeholder{color:#8a8f9b}
+.fld::placeholder{color:inherit;opacity:.75}
 .search kbd{position:absolute;right:10px;color:var(--mt);background:var(--sf);border:1px solid var(--bd)}
 .sp{flex:1}
 .ib,.hb,.sb{height:38px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:13px;white-space:nowrap;position:relative;transition:background .15s}
