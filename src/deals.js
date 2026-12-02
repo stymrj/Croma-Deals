@@ -158,7 +158,7 @@
           if (r.status === 401 || r.status === 403) return Object.assign([], { more: false, diag: 'auth' });
           if (r.status === 429 && att === 2) { rated = true; break; } // throttled on this pincode: try the next one
           if (r.status === 429 || r.status >= 500) throw new Error('HTTP ' + r.status);
-          if (!r.ok) return Object.assign([], { more: false });
+          if (!r.ok) return Object.assign([], { more: false, error: 'HTTP ' + r.status });
           const j = await r.json(), pg = j.pagination || {};
           const raw = j.products || j.results || (j.data && j.data.products) || [];
           const items = raw.map(x => normalise(x, job.g.name)).filter(Boolean);
@@ -288,6 +288,8 @@
       const items = await P.fetchPage(job, page, ...rest);
       row.pages = Math.max(row.pages, page); row.items += (items && items.length) || 0;
       if (items && items.error) row.error = String(items.error);
+      else if (items && items.diag === 'auth') row.error = 'Blocked or signed out (HTTP 401/403)';
+      else if (items && items.diag === 'rate') row.error = 'Rate limited (HTTP 429)';
       return items;
     } catch (e) { row.error = String((e && e.message) || e); throw e; }
   }
