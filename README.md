@@ -35,6 +35,7 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 - Saved items strip showing how much each one dropped since you saved it
 - One filter bar: Category and Brand (with counts), Price band, minimum Discount, Sort and "Available at my pincode", plus Reset
 - A setup checklist on first open
+- Product search: type a product or brand and press Enter to search Croma itself, at any discount. Commas separate products (`air fryer, mixer`)
 - Filters: search (title, brand, category), category, maximum price (up to ₹2,00,000), minimum discount, stock, saved items
 - In-stock-only is on by default; turn it off to see out-of-stock items, labelled as such
 - Built-in self-test (sidebar → Self-test) checks the parser on samples, no network needed

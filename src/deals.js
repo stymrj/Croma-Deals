@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const BUILD = { version: '2.2.0' };
+  const BUILD = { version: '2.3.0' };
   const RELEASE_URL = 'https://satyamraj.in/Croma-Deals/';
   function isNewerVersion(candidate, current) {
     const valid = /^\d+\.\d+\.\d+$/;
@@ -150,7 +150,7 @@
     const pins = cromaPins();
     let lastErr, lastItems = null, rated = false;
     for (const pin of pins) {
-      const url = 'https://api.croma.com/searchservices/v1/category/' + job.code + '?currentPage=' + (page - 1) + '&query=' + encodeURIComponent(':discount-desc') + '&fields=FULL&channel=WEB&channelCode=' + encodeURIComponent(pin);
+      const url = 'https://api.croma.com/searchservices/v1/' + (job.search ? 'search' : 'category/' + job.code) + '?currentPage=' + (page - 1) + '&query=' + encodeURIComponent(job.search ? job.q + ':relevance' : ':discount-desc') + '&fields=FULL&channel=WEB&channelCode=' + encodeURIComponent(pin);
       for (let att = 0; att < 3; att++) {
         if (ctl.stop) throw new Error('stopped');
         try {
@@ -272,7 +272,38 @@
   const allGroups = () => GROUPS.map(g => g.id);
   if (store.scanMode !== 'top' && store.scanMode !== 'deep') store.scanMode = store.lastScan ? 'deep' : 'top'; // people who already scan keep their categories and depth
   S.kw = '';
-  function scanPlan() {
+  // Typed search. A term sent to the store shows every match at any discount; the discount filter
+  // is back as soon as it is changed, or on the next scan.
+  const SEARCH_PAGES = 3;
+  Object.assign(S, { searchTerm: '', sweep: false, anyDisc: false });
+  const minDiscNow = () => S.anyDisc ? 0 : store.minDisc;
+  const searchActive = () => !!S.searchTerm && S.q.trim() === S.searchTerm;
+  // Commas separate alternatives, spaces mean "and". A plural also matches its singular.
+  const searchTerms = term => String(term || '').split(',').map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 5);
+  function matchesSearch(p, term) {
+    const text = (p.title + ' ' + (p.brand || '')).toLowerCase(); // not the category: "Atta, Rice & Dals" would match everything in it
+    return searchTerms(term).some(t => t.toLowerCase().split(' ').every(w => text.includes(w) || (w.length > 3 && w.endsWith('s') && text.includes(w.slice(0, -1)))));
+  }
+  const searchJobs = term => searchTerms(term).map(q => ({ g: { id: 'search', name: 'Search results' }, name: 'Search: ' + q, kind: 'search', search: true, q }));
+  // A new scan drops the filters left over from the last search, and a new search drops every filter that could hide its results.
+  function beginScan(keyword) {
+    if (!keyword && searchActive() && !S.kw.trim()) S.q = '';
+    S.searchTerm = keyword; S.sweep = false; S.anyDisc = !!keyword;
+    if (!keyword) return;
+    S.q = keyword; S.tab = 'all';
+    for (const k of ['brand', 'cat', 'drillCat', 'pack', 'unit', 'unitBase', 'priceBand', 'dealSignal', 'preset']) if (k in S) S[k] = '';
+    S.favOnly = false; S.newOnly = false;
+  }
+  function searchStore(term) {
+    const keyword = searchTerms(term).join(', ');
+    if (!keyword) { toast('Type a product or brand to search'); return; }
+    if (OFFSITE) { toast('Open ' + PLATFORM + ' to search live prices.'); return; }
+    if (S.scanning) { toast('A scan is running. Stop it first, then search.'); return; }
+    S.pick = false; S.tgm = false; sideOpen = false;
+    return scan(keyword);
+  }
+  function scanPlan(keyword) {
+    if (keyword) return { mode: 'search', depth: SEARCH_PAGES, st: store };
     const top = store.scanMode === 'top';
     return { mode: store.scanMode, depth: top ? TOP_PAGES : store.depth, st: top ? Object.assign({}, store, { groups: allGroups() }) : store };
   }
@@ -297,7 +328,7 @@
     if (!scanInfo) return '';
     const bad = scanLog.filter(r => r.error).length;
     return `<div><h4>${ic('info', 15)}Scan details</h4>
-  <p class="note">${scanInfo.mode === 'top' ? 'Top discounts' : 'Deep scan'} · up to ${scanInfo.depth} page${scanInfo.depth === 1 ? '' : 's'} each · ${scanLog.length} of ${scanInfo.jobs} categories checked${bad ? ' · ' + bad + ' with problems' : ''}</p>
+  <p class="note">${scanInfo.mode === 'search' ? 'Search' : scanInfo.mode === 'top' ? 'Top discounts' : 'Deep scan'} · up to ${scanInfo.depth} page${scanInfo.depth === 1 ? '' : 's'} each · ${scanLog.length} of ${scanInfo.jobs} ${scanInfo.mode === 'search' ? 'requests' : 'categories'} checked${bad ? ' · ' + bad + ' with problems' : ''}</p>
   <details class="scan-log"><summary>Pages and products per category</summary>${scanLog.map(r => `<div class="${r.error ? 'bad' : ''}"><span>${esc(r.name)}</span><b>${r.pages} pg · ${r.items}</b>${r.error ? `<small>${esc(r.error)}</small>` : ''}</div>`).join('') || '<p class="note">Nothing fetched yet.</p>'}</details></div>`;
   }
   function debugReport() {
@@ -310,16 +341,17 @@
       results: { products: S.products.size, shown: S.products.size ? filtered().length : 0, search: S.q, tab: S.tab }
     }, null, 2);
   }
-  async function scan() {
+  async function scan(keyword = '') {
     if (S.scanning) return;
     if (OFFSITE) { toast('Open ' + PLATFORM + ' to fetch live deals.'); return; }
     if (typeof captureUI === 'function') { autoScroll(); return; }
-    const plan = scanPlan(), jobs = P.jobs(plan.st);
+    const plan = scanPlan(keyword), jobs = keyword ? searchJobs(keyword) : P.jobs(plan.st);
     if (!jobs.length) { toast('Pick at least one category'); return; }
     scanLog.length = 0; scanRows = new Map(); scanInfo = { mode: plan.mode, depth: plan.depth, jobs: jobs.length, started: new Date().toISOString() };
     S.scanning = true; S.ctl = { stop: false }; S.done = 0; S.errors = 0; S.total = jobs.length; S.startedAt = Date.now();
     S.diag = { errors: [], emptyJobs: 0, totalJobs: jobs.length, rateLimited: false, auth: false }; S.scannedOnce = true;
     S.scanPin = typeof cromaPin === 'function' ? cromaPin() : '';
+    beginScan(keyword);
     S.products.clear(); S.shown = 60; render();
     const ctl = S.ctl, queue = jobs.slice();
     const runJob = async job => {
@@ -351,10 +383,23 @@
     if (queue.length) await runJob(queue.shift());
     const worker = async () => { while (queue.length && !ctl.stop) await runJob(queue.shift()); };
     await Promise.all(Array.from({ length: (typeof P !== 'undefined' && P.workers) || 4 }, worker));
+    // The store's own search gave nothing: look for the words in every category instead.
+    if (keyword && !S.products.size && !ctl.stop && !(P.locCheck && P.locCheck() === false) && !scanLog.some(r => /429/i.test(r.error))) {
+      const more = P.jobs(Object.assign({}, store, { groups: allGroups() }));
+      S.sweep = true; plan.depth = TOP_PAGES; ctl.depth = TOP_PAGES;
+      S.total += more.length; scanInfo.jobs += more.length; scanInfo.checkedCategories = true;
+      queue.push(...more); render();
+      await Promise.all(Array.from({ length: P.workers || 4 }, worker));
+    }
     S.scanning = false;
     recordPrices();
     store.lastScan = Date.now(); save(); render();
     notify();
+    if (keyword) {
+      const found = S.products.size;
+      toast(ctl.stop && !(P.noLocation && P.noLocation()) ? 'Search stopped' : found ? found + (found === 1 ? ' result' : ' results') + ' for “' + keyword + '”' : 'Nothing found for “' + keyword + '”');
+      return;
+    }
     if (P.noLocation() && !S.products.size) { toast(P.noLocMsg); return; }
     if (!S.products.size && !ctl.stop) { toast('No deals found — check your pincode on croma.com, lower the Discount filter, or choose other categories.'); return; }
     toast(ctl.stop ? 'Scan stopped' : `Scan complete · ${S.products.size} products` + (S.errors ? ` · ${S.errors} failed` : ''));
@@ -463,12 +508,12 @@
     S.products.forEach(p => {
       if (hid.has(p.id)) return;
       if (store.stockOnly && !p.inStock) return;
-      if (p.disc < store.minDisc) return;
+      if (p.disc < minDiscNow()) return;
       if (store.band && !inBand(p, store.band)) return;
       if (skip !== 'brand' && S.brand && p.brand !== S.brand) return;
       if (skip !== 'cat' && S.cat && p.cat.split(' › ')[0] !== S.cat) return;
       if (S.tab === 'saved' && !fav.has(p.id)) return;
-      if (q.length) { const t = (p.title + ' ' + p.brand + ' ' + p.cat).toLowerCase(); if (!q.every(w => t.includes(w))) return; }
+      if (q.length && !searchActive()) { const t = (p.title + ' ' + p.brand + ' ' + p.cat).toLowerCase(); if (!q.every(w => t.includes(w))) return; }
       out.push(p);
     });
     return out.sort((SORTS[store.sort] || SORTS.disc)[1]);
@@ -531,10 +576,12 @@ header{display:flex;align-items:center;gap:10px;padding:0 16px;height:60px;flex:
 .flag{font-size:10.5px;font-weight:800;background:var(--sf2);color:var(--hot);border-radius:5px;padding:0 6px;letter-spacing:.03em;text-transform:uppercase}
 .search{flex:1;max-width:540px;min-width:140px;position:relative;display:flex;align-items:center}
 .search .i{position:absolute;left:13px;color:#7a808c;pointer-events:none}
-.search input{width:100%;height:38px;border:1px solid var(--bd);border-radius:8px;padding:0 44px 0 38px;background:var(--sf2);color:var(--tx);outline:0;font-size:13px;transition:border-color .15s,background .15s}
+.search input{width:100%;height:38px;border:1px solid var(--bd);border-radius:8px;padding:0 92px 0 38px;background:var(--sf2);color:var(--tx);outline:0;font-size:13px;transition:border-color .15s,background .15s}
 .search input:focus{border-color:var(--pr);background:var(--sf)}
 .search input::placeholder{color:#8a8f9b}
 .fld::placeholder{color:inherit;opacity:.75}
+.search .go{position:absolute;right:4px;height:34px;padding:0 14px;border-radius:9px;background:#15181e;color:#fff;font-size:13px;font-weight:700}.search .go:hover{background:#2c313b}
+.snote{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 16px;color:var(--mt);font-size:13.5px}.snote b{color:var(--tx)}
 .search kbd{position:absolute;right:10px;color:var(--mt);background:var(--sf);border:1px solid var(--bd)}
 .sp{flex:1}
 .ib,.hb,.sb{height:38px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:13px;white-space:nowrap;position:relative;transition:background .15s}
@@ -760,9 +807,9 @@ header .search input::placeholder{color:#5f6368;opacity:1}
  <div class="ph"><div><b>What should Hunter scan?</b><small>${esc(PLATFORM)} · quick sweep of every category</small></div><button class="ib soft" data-act="pclose" title="Close">${ic('x')}</button></div>
  <div class="pb">${modes}
   <p class="note" style="margin-top:12px">Checks all ${GROUPS.length} categories, ${TOP_PAGES} pages each, and ranks the biggest discounts first.</p>
-  <label class="row" style="margin-top:16px"><span>Only show products matching</span></label><input class="fld" data-in="kw" placeholder="Optional, e.g. a brand or product" value="${esc(S.kw)}" maxlength="60">
-  <p class="note" style="margin-top:4px">The keyword filters the results. Clear the search box to see everything.</p></div>
- <div class="pf"><button class="btn ghost" data-act="pclose">Cancel</button><button class="btn" data-act="pstart">${ic('scan')}Scan top discounts</button></div></div>`;
+  <label class="row" style="margin-top:16px"><span>Looking for something?</span></label><input class="fld" data-in="kw" type="text" enterkeyhint="search" autocomplete="off" aria-label="Product or brand to search for" placeholder="Product or brand, e.g. air fryer" value="${esc(S.kw)}" maxlength="60">
+  <p class="note" style="margin-top:4px">Type a product to search ${esc(PLATFORM)} for it, at any discount. Leave this empty to scan every category.</p></div>
+ <div class="pf"><button class="btn ghost" data-act="pclose">Cancel</button><button class="btn" data-act="pstart">${ic('scan')}<span id="pgo">${S.kw.trim() ? 'Search' : 'Scan top discounts'}</span></button></div></div>`;
     return `<div class="scrim" data-act="pclose" style="z-index:6"></div><div class="picker" role="dialog" aria-label="Choose what to scan">
  <div class="ph"><div><b>What should Hunter scan?</b><small>${esc(PLATFORM)} · pick one or more categories</small></div><button class="ib soft" data-act="pclose" title="Close">${ic('x')}</button></div>
  <div class="pb">${modes}<div class="chips" style="margin-top:12px">${GROUPS.map(groupChip).join('')}</div>
@@ -864,20 +911,37 @@ header .search input::placeholder{color:#5f6368;opacity:1}
  ${rows.map(([c, ps]) => `<section class="sec"><div class="sh"><h3>${esc(c)}</h3><button class="more" data-act="seeall" data-id="${esc(c)}">See all ${ps.length}${ic('ext', 13)}</button></div>
   <div class="hs">${ps.slice(0, 10).map(p => card(p, fav.has(p.id), store.list)).join('')}</div></section>`).join('')}`;
   }
+  const searchButton = q => `<button class="btn ghost" data-act="livesearch">${ic('search', 16)}Search ${esc(PLATFORM)} for “${esc(q)}”</button>`;
+  // One line above the results: what they are, or how to get them.
+  function searchNote(shown) {
+    const q = S.q.trim();
+    if (S.scanning) return S.searchTerm ? `<div class="snote" role="status"><span>${S.sweep ? `${esc(PLATFORM)} search returned nothing. Checking every category for` : `Searching ${esc(PLATFORM)} for`} <b>“${esc(S.searchTerm)}”</b>…</span></div>` : '';
+    if (q && !searchActive()) return `<div class="snote">${S.products.size ? '<span>Filtering the products already loaded.</span>' : ''}${searchButton(q)}</div>`;
+    if (!searchActive() || !S.products.size) return '';
+    const hidden = S.products.size - shown;
+    return `<div class="snote" role="status"><span>${S.products.size} result${S.products.size === 1 ? '' : 's'} for <b>“${esc(S.searchTerm)}”</b>${S.sweep ? ', found by checking every category' : ''}${hidden > 0 ? ` · ${hidden} hidden by your filters` : ''}</span></div>`;
+  }
+  function searchEmpty() {
+    const error = (scanLog.find(r => r.error) || {}).error || '';
+    const why = P.locCheck && P.locCheck() === false ? 'Set your delivery location on ' + PLATFORM + ' first, then search again.'
+      : P.noLocation && P.noLocation() && P.noLocMsg ? P.noLocMsg : error ? 'Reason: ' + error : 'Check the spelling, or try a shorter word.';
+    return `<div class="empty" role="status"><span class="ei">${ic('search', 26)}</span><b>Nothing found for “${esc(S.searchTerm)}”</b><span>${esc(why)}</span><div style="margin-top:12px">${searchButton(S.searchTerm)}</div></div>`;
+  }
   function mainView() {
     if (OFFSITE) return `<main id="main">${offsiteCard()}</main>`;
-    if (!S.products.size && !S.scanning) return `<main id="main">${S.scannedOnce ? diagView() : checklist()}</main>`;
+    if (searchActive() && !S.products.size && !S.scanning) return `<main id="main">${searchEmpty()}</main>`;
+    if (!S.products.size && !S.scanning) return `<main id="main">${searchNote(0)}${S.scannedOnce ? diagView() : checklist()}</main>`;
     const list = filtered();
     const tabs = [['best', 'Best deals'], ['all', 'All deals'], ['saved', 'Saved' + (store.favs.length ? ' · ' + store.favs.length : '')]];
     const count = (arr, key) => { const m = new Map(); arr.forEach(p => [].concat(key(p)).forEach(k => k && m.set(k, (m.get(k) || 0) + 1))); return [...m.entries()].sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(y[0])); };
     const brands = count(filtered('brand'), p => p.brand).slice(0, 40), cats = count(filtered('cat'), p => p.cat.split(' › ')[0]);
     const opt = (v, cur, label) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(label)}</option>`;
-    const active = S.brand || S.cat || store.band || store.minDisc || S.q || !store.stockOnly;
+    const active = S.brand || S.cat || store.band || minDiscNow() || S.q || !store.stockOnly;
     const bar = `<div class="fbar">
   <label class="fsel"><span>Category</span><select data-in="cat"><option value="">All categories</option>${cats.map(([c, n]) => opt(c, S.cat, c + ' (' + n + ')')).join('')}${S.cat && !cats.some(x => x[0] === S.cat) ? opt(S.cat, S.cat, S.cat + ' (0)') : ''}</select></label>
   <label class="fsel"><span>Brand</span><select data-in="brand"><option value="">All brands</option>${brands.map(([b, n]) => opt(b, S.brand, b + ' (' + n + ')')).join('')}${S.brand && !brands.some(x => x[0] === S.brand) ? opt(S.brand, S.brand, S.brand + ' (0)') : ''}</select></label>
   <label class="fsel"><span>Price</span><select data-in="band"><option value="">Any price</option>${Object.entries(PRICE_BANDS).map(([k, v]) => opt(k, store.band, v[0])).join('')}</select></label>
-  <label class="fsel"><span>Discount</span><select data-in="minDisc">${DISC_STEPS.map(d => opt(String(d), String(store.minDisc), d ? d + '% or more' : 'Any discount')).join('')}</select></label>
+  <label class="fsel"><span>Discount</span><select data-in="minDisc">${DISC_STEPS.map(d => opt(String(d), String(minDiscNow()), d ? d + '% or more' : 'Any discount')).join('')}</select></label>
   ${S.tab === 'best' ? '' : `<label class="fsel"><span>Sort</span><select data-in="sort">${Object.entries(SORTS).map(([k, v]) => opt(k, store.sort, v[0])).join('')}</select></label>`}
   <label class="tgl"><input type="checkbox" data-in="stockOnly" ${store.stockOnly ? 'checked' : ''}> Available at my pincode</label>
   <span class="cnt">${list.length} deal${list.length === 1 ? '' : 's'}</span>${active ? `<button class="clr" data-act="clearf">Reset</button>` : ''}</div>`;
@@ -891,7 +955,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
    ${list.length > S.shown ? `<div style="text-align:center;margin-top:24px"><button class="btn ghost" data-act="more">Show more (${list.length - S.shown} left)</button></div>` : ''}`
         : `<div class="empty"><span class="ei">${ic(S.tab === 'saved' ? 'heart' : 'tag', 26)}</span><b>${S.tab === 'saved' ? 'Nothing saved yet' : 'Nothing matches'}</b>${S.tab === 'saved' ? 'Tap the heart on any deal to keep an eye on it.' : 'Try another brand or a lower discount, or press Reset.'}</div>`);
     }
-    return `<main id="main">${head}${body}</main>`;
+    return `<main id="main">${head}${searchNote(list.length)}${body}</main>`;
   }
   function drawer() {
     const items = Object.entries(store.list).map(([id, q]) => [S.products.get(id) || store._cache && store._cache[id], q]).filter(x => x[0]);
@@ -913,7 +977,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
     app.className = 'app' + (dark ? ' dark' : '');
     app.innerHTML = `<header><button class="ib menu-btn" data-act="side" title="Menu">${ic('menu')}</button>
  <div class="logo"><span class="mk">${ic('bolt', 18)}</span><div><b>Croma Deals</b><span class="build-badge">v${BUILD.version}</span><small><i class="plat">Live discounts</i>${OFFSITE ? '<span class="flag">Not on store</span>' : ''}</small></div></div>
- <label class="search">${ic('search', 17)}<input data-in="q" placeholder="Search products or brands" value="${esc(S.q)}"><kbd>/</kbd></label><span class="sp"></span>
+ <form class="search" role="search">${ic('search', 17)}<input data-in="q" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search ${esc(PLATFORM)}" placeholder="Search ${esc(PLATFORM)} for a product or brand" value="${esc(S.q)}">${OFFSITE || S.scanning ? '' : '<button type="submit" class="go">Search</button>'}</form><span class="sp"></span>
  ${capture ? '' : S.scanning ? `<button class="sb stop" data-act="stop">${ic('stop', 16)}<span class="lb">Stop</span></button>` : `<button class="sb" data-act="scan">${ic('scan', 16)}<span class="lb">Scan</span></button>`}
  <button class="hb tgb" data-act="tgopen" title="Telegram alerts">${ic('send', 16)}<span class="lb">Telegram</span><span class="dot ${store.tg.on && tgReady() ? 'on' : ''}"></span></button>
  <button class="ib" data-act="theme" title="${dark ? 'Light' : 'Dark'} mode">${ic(dark ? 'sun' : 'moon')}</button>
@@ -950,6 +1014,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
     let fresh = 0;
     for (const p of items) {
       if (!allowed(p) || S.products.has(p.id)) continue;
+      if (S.sweep && !matchesSearch(p, S.searchTerm)) continue;
       const prev = store.prices[p.id];
       p.isNew = prev == null; p.was = prev != null && prev > p.price ? prev : 0;
       const hs = store.hist[p.id];
@@ -1015,7 +1080,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
   const reFilter = debounce(() => { S.shown = 60; render(); }, 150);
   root.addEventListener('input', e => {
     const k = e.target.dataset && e.target.dataset.in; if (!k) return;
-    if (k === 'kw') { S.kw = e.target.value; return; }
+    if (k === 'kw') { S.kw = e.target.value; const b = root.getElementById('pgo'); if (b) b.textContent = S.kw.trim() ? 'Search' : 'Scan top discounts'; return; }
     if (k === 'q') { S.q = e.target.value; reFilter(); return; }
     if (P.locInput(k, e.target.value)) return;
     if (k === 'tgToken' || k === 'tgChat') { store.tg[k === 'tgToken' ? 'token' : 'chat'] = e.target.value.trim(); save(); return; }
@@ -1035,10 +1100,18 @@ header .search input::placeholder{color:#5f6368;opacity:1}
     if (k === 'stockOnly') { store.stockOnly = v; save(); }
     else if (k === 'sort') { store.sort = v; save(); }
     else if (k === 'band') { store.band = v; save(); }
-    else if (k === 'minDisc') { store.minDisc = +v; save(); }
+    else if (k === 'minDisc') { S.anyDisc = false; store.minDisc = +v; save(); }
     else if (k === 'cat') S.cat = v; else if (k === 'brand') S.brand = v;
     else return;
     S.shown = 60; render();
+  });
+  root.addEventListener('submit', e => {
+    if (!e.target.matches('.search')) return;
+    e.preventDefault();
+    searchStore(S.q);
+  });
+  root.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.target.dataset && e.target.dataset.in === 'kw' && S.kw.trim()) { e.preventDefault(); searchStore(S.kw); }
   });
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1054,15 +1127,17 @@ header .search input::placeholder{color:#5f6368;opacity:1}
       case 'grp': store.groups = store.groups.includes(id) ? store.groups.filter(x => x !== id) : store.groups.concat(id); save(); render(); break;
       case 'all': store.groups = GROUPS.map(g => g.id); save(); render(); break;
       case 'none': store.groups = []; save(); render(); break;
-      case 'scan': if (S.scanning) break; sideOpen = false; scan(); break;
+      case 'scan': if (S.scanning) break; sideOpen = false; S.kw = ''; scan(); break;
       case 'pick': openPicker(); break;
       case 'pstart':
         if (store.scanMode !== 'top' && !store.groups.length) { toast('Pick at least one category'); break; }
-        if (store.scanMode === 'top') S.q = S.kw.trim();
+        if (store.scanMode === 'top' && S.kw.trim()) { searchStore(S.kw); break; }
+        if (store.scanMode === 'top') S.q = ''; else if (searchActive()) { S.q = ''; S.kw = ''; }
         S.pick = false; render(); scan(); break;
       case 'mode': store.scanMode = el.dataset.v === 'deep' ? 'deep' : 'top'; save(); render(); break;
       case 'debug': copy(debugReport(), 'Debug report copied'); break;
       case 'pclose': S.pick = false; render(); break;
+      case 'livesearch': searchStore(S.q || S.searchTerm); break;
       case 'stop': S.ctl.stop = true; toast('Stopping…'); break;
       case 'autoscroll': if (typeof autoScroll === 'function') autoScroll(); break;
       case 'tgtest': tgTest(); break;
@@ -1183,6 +1258,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
   }
   const api = {
     build: BUILD,
+    search: q => Promise.resolve(searchStore(q)).then(() => [...S.products.values()]),
     destroy() {
       retired = true;
       try { if (S.scanning && S.ctl) { S.ctl.stop = true; if (S.ctl.abort) S.ctl.abort(); } } catch (e) { /* scan already over */ }

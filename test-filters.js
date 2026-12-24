@@ -45,7 +45,7 @@ const products = [
 const S = { products: new Map(products.map(p => [p.id, p])), q: '', brand: '', cat: '', spec: '', preset: '', tab: 'all', favOnly: false, newOnly: false };
 const store = { hidden: [], favs: [], stockOnly: true, minDisc: 0, band: '', sort: 'disc' };
 const allowed = () => true;
-eval(extractFn(src, '  function filtered(skip) {', '\n  // ─'));
+eval(src.match(/  const minDiscNow = .*\n  const searchActive = .*\n/)[0].replace(/const /g, 'var ') + extractFn(src, '  function filtered(skip) {', '\n  // ─'));
 const ids = () => filtered().map(p => p.id).join(',');
 
 store.band = 'b60k'; check('₹30k–₹60k band keeps the TV and laptop', ids() === 'tv,lap');
@@ -65,7 +65,7 @@ const mv = extractFn(src, '  function mainView() {', '\n  function drawer');
 check('category, brand, price and discount controls render in one results bar', ['cat', 'brand', 'band', 'minDisc', 'stockOnly'].every(k => mv.includes('data-in="' + k + '"')) && /data-act="clearf"/.test(mv));
 check('spec chips and quick picks are gone', !/data-act="(spec|preset)"/.test(src) && !/Quick picks/.test(src));
 check('the menu holds tools, not filters', !/data-in="(band|minDisc|stockOnly)"|data-act="(band|mindisc)"/.test(extractFn(src, '  function sidebar() {', '\n  function spark')));
-check('Scan starts right away; categories are chosen from the menu', /case 'scan': if \(S\.scanning\) break; sideOpen = false; scan\(\); break;/.test(src) && /case 'pick': openPicker\(\); break;/.test(src));
+check('Scan starts right away; categories are chosen from the menu', /case 'scan': if \(S\.scanning\) break; sideOpen = false; S\.kw = ''; scan\(\); break;/.test(src) && /case 'pick': openPicker\(\); break;/.test(src));
 check('a selected brand/category with 0 matches stays visible in its dropdown', /S\.cat && !cats\.some\(x => x\[0\] === S\.cat\)/.test(mv) && /S\.brand && !brands\.some/.test(mv));
 check('first open loads deals instead of opening the picker, only if the panel is still open', /setTimeout\(\(\) => \{ if \(host\.style\.display !== 'none' && !S\.scanning && \(?!S\.products\.size[^}]*\) scan\(\); \}, 300\)/.test(src) && !/setTimeout\(openPicker/.test(src));
 check('menu scrim is not hidden by CSS on desktop', !/\.scrim\.side\{display:none/.test(src));
