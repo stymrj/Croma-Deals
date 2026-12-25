@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const BUILD = { version: '2.3.0' };
+  const BUILD = { version: '2.4.0' };
   const RELEASE_URL = 'https://satyamraj.in/Croma-Deals/';
   function isNewerVersion(candidate, current) {
     const valid = /^\d+\.\d+\.\d+$/;
@@ -71,7 +71,7 @@
   function cromaPinSaved() {
     try { return !!localStorage.getItem('3hrPincode') || !!(JSON.parse(localStorage.getItem('pincodeLatLong') || '{}').pincode); } catch (e) { return false; }
   }
-  // Extra pincodes to try (comma-separated, set in the sidebar). The first
+  // Extra pincodes to try (comma-separated, set in Tools). The first
   // pincode that returns results wins for that category.
   function cromaPins() {
     const extra = String(store.pin || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -182,7 +182,7 @@
   // marked unavailable and keeps loading more results as you scroll.
   // It pauses auto-loading for 1s after any mouse move, so using the
   // Sort menu does not get interrupted. Own implementation of the
-  // hide-unavailable + continuous-scroll idea; toggle from the sidebar.
+  // hide-unavailable + continuous-scroll idea; toggle from Tools.
   let smartTimer = null, smartLastMove = 0;
   function smartMouseMove() { smartLastMove = Date.now(); }
   function smartFilterTick() {
@@ -417,7 +417,7 @@
     if (diag.errors && diag.errors.length) out.push(diag.errors.length + ' categor' + (diag.errors.length === 1 ? 'y' : 'ies') + ' failed to load: ' + diag.errors.slice(0, 3).join('; ') + (diag.errors.length > 3 ? '…' : ''));
     if (diag.emptyJobs && diag.emptyJobs === diag.totalJobs) out.push('Every category came back empty — the categories may genuinely have no deals at this discount, or the store is showing a different location.');
     if (opts.pincodeSaved === false) out.push('No pincode is saved on the store — set your delivery pincode on the store first, then scan again.');
-    if (!out.length) out.push('No deals matched at the current minimum discount — lower the Discount filter or choose more categories in the menu.');
+    if (!out.length) out.push('No deals matched at the current minimum discount — lower the Discount filter or choose more categories.');
     return out;
   }
   function diagView() {
@@ -787,6 +787,14 @@ header{background:var(--hbg);color:var(--htx);border-bottom:0;box-shadow:0 2px 8
 .card,.btn,.sb,.ib,.hb,.chip,.search input,.tabs button,.pill,.fld{border-radius:3px}.card:hover{border-color:var(--ac)}
 header .search input::placeholder{color:#5f6368;opacity:1}
 .app.dark .dc{color:#0b0f14}
+/* Tools: a pop-up, never a sidebar */
+.app.dark{color-scheme:dark}
+aside{position:absolute;z-index:6;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 24px));max-height:calc(100% - 32px);padding:18px 20px 24px;gap:16px;border:0;border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.3);transition:none;visibility:hidden;scrollbar-width:thin;scrollbar-color:var(--bd) transparent}
+aside.open{transform:translate(-50%,-50%);visibility:visible;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+aside>*{flex:none}.scrim.side{display:block;z-index:5}
+aside>.toolhead,aside>.sidehead{position:sticky;top:-18px;z-index:1;margin:-18px -20px 0;padding:16px 20px 8px;background:var(--sf)}
+.toolhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.toolhead h3{font-size:18px}
+@media(max-width:900px){aside,aside.open{left:0;top:auto;bottom:0;transform:none;width:100%;max-height:88%;border-radius:20px 20px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
 `;
   root.innerHTML = '<style>' + CSS + '</style><div class="app" id="app"></div>';
   const app = root.getElementById('app');
@@ -850,8 +858,9 @@ header .search input::placeholder{color:#5f6368;opacity:1}
  <div class="pf"><button class="btn ghost" data-act="tgtest">${ic('send', 16)}Send test</button><button class="btn" data-act="tgclose">Done</button></div></div>`;
   }
   function sidebar() {
-    return `<aside class="${sideOpen ? 'open' : ''}">
- <div class="mob" style="gap:8px;flex-wrap:wrap"><button class="chip" data-act="theme">${ic('moon', 14)}Theme</button><button class="chip" data-act="tgopen">${ic('send', 14)}Telegram ${store.tg.on && tgReady() ? 'on' : 'off'}</button><button class="chip" data-act="side">${ic('x', 14)}Close</button></div>
+    return `<aside class="${sideOpen ? 'open' : ''}" role="dialog" aria-label="Tools and settings">
+ <div class="toolhead"><h3>Tools</h3><button class="ib soft" data-act="side" aria-label="Close tools">${ic('x', 18)}</button></div>
+ <div class="mob" style="gap:8px;flex-wrap:wrap"><button class="chip" data-act="theme">${ic('moon', 14)}Theme</button><button class="chip" data-act="tgopen">${ic('send', 14)}Telegram ${store.tg.on && tgReady() ? 'on' : 'off'}</button></div>
  ${typeof captureUI === 'function' && !OFFSITE ? captureUI() : scanUI()}
  <div><h4>${ic('eyeoff', 15)}Smart filter</h4>
   <label class="sw"><input type="checkbox" data-in="smartFilter" ${store.smartFilter ? 'checked' : ''}> Hide unavailable + auto-load more</label>
@@ -975,10 +984,11 @@ header .search input::placeholder{color:#5f6368;opacity:1}
     const pct = S.total ? Math.round(S.done / S.total * 100) : 0;
     const capture = typeof captureUI === 'function' && !OFFSITE;
     app.className = 'app' + (dark ? ' dark' : '');
-    app.innerHTML = `<header><button class="ib menu-btn" data-act="side" title="Menu">${ic('menu')}</button>
+    app.innerHTML = `<header>
  <div class="logo"><span class="mk">${ic('bolt', 18)}</span><div><b>Croma Deals</b><span class="build-badge">v${BUILD.version}</span><small><i class="plat">Live discounts</i>${OFFSITE ? '<span class="flag">Not on store</span>' : ''}</small></div></div>
  <form class="search" role="search">${ic('search', 17)}<input data-in="q" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search ${esc(PLATFORM)}" placeholder="Search ${esc(PLATFORM)} for a product or brand" value="${esc(S.q)}">${OFFSITE || S.scanning ? '' : '<button type="submit" class="go">Search</button>'}</form><span class="sp"></span>
  ${capture ? '' : S.scanning ? `<button class="sb stop" data-act="stop">${ic('stop', 16)}<span class="lb">Stop</span></button>` : `<button class="sb" data-act="scan">${ic('scan', 16)}<span class="lb">Scan</span></button>`}
+ <button class="hb" data-act="side" aria-label="Tools and settings" aria-expanded="${sideOpen}">${ic('sliders', 16)}<span class="lb">Tools</span></button>
  <button class="hb tgb" data-act="tgopen" title="Telegram alerts">${ic('send', 16)}<span class="lb">Telegram</span><span class="dot ${store.tg.on && tgReady() ? 'on' : ''}"></span></button>
  <button class="ib" data-act="theme" title="${dark ? 'Light' : 'Dark'} mode">${ic(dark ? 'sun' : 'moon')}</button>
  <button class="hb" data-act="panel" title="Shopping list">${ic('bag')}<span class="lb">List</span>${count ? `<span class="n">${count}</span>` : ''}</button>
@@ -1121,8 +1131,8 @@ header .search input::placeholder{color:#5f6368;opacity:1}
       case 'close': api.hide(); break;
       case 'update': void reloadBuild(); break;
       case 'theme': store.theme = app.classList.contains('dark') ? 'light' : 'dark'; save(); render(); break;
-      case 'side': sideOpen = !sideOpen; render(); break;
-      case 'panel': S.panel = !S.panel; render(); break;
+      case 'side': sideOpen = !sideOpen; render(); root.querySelector(sideOpen ? 'aside [data-act=side]' : 'header [data-act=side]')?.focus({ preventScroll: true }); break;
+      case 'panel': sideOpen = false; S.panel = !S.panel; render(); break;
       case 'closepanel': S.panel = false; render(); break;
       case 'grp': store.groups = store.groups.includes(id) ? store.groups.filter(x => x !== id) : store.groups.concat(id); save(); render(); break;
       case 'all': store.groups = GROUPS.map(g => g.id); save(); render(); break;
@@ -1178,7 +1188,7 @@ header .search input::placeholder{color:#5f6368;opacity:1}
     if (host.style.display === 'none') return;
     const typing = root.activeElement && /INPUT|SELECT/.test(root.activeElement.tagName);
     if (e.key === 'Escape' && (S.pick || S.tgm)) { S.pick = false; S.tgm = false; render(); }
-    else if (e.key === 'Escape') { if (S.panel) { S.panel = false; render(); } else if (typing) root.activeElement.blur(); else api.hide(); }
+    else if (e.key === 'Escape') { if (S.panel || sideOpen) { S.panel = false; sideOpen = false; render(); } else if (typing) root.activeElement.blur(); else api.hide(); }
     else if (!typing && !e.metaKey && !e.ctrlKey) {
       if (e.key === '/') { e.preventDefault(); const i = root.querySelector('[data-in=q]'); i && i.focus(); }
       else if (e.key.toLowerCase() === 's') S.scanning ? (S.ctl.stop = true) : scan();

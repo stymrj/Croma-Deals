@@ -11,7 +11,7 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 - **Parser accepts every product shape:** price/MRP as `{value}` objects, plain numbers or formatted strings (`"₹35,999"`), `plpImage` (relative or absolute) or `images[0]`, `url` or `productUrl`. Discount is always recomputed from price vs MRP.
 - **Highest-discount fix:** items at the deepest discounts no longer vanish — a missing MRP now falls back to the struck-through price (`wasPrice` / `strikeThroughPrice` / `oldPrice`) or the payload's own discount %, `{min,max}` range prices and `{value: 0, formattedValue}` prices now parse instead of reading as ₹0, and low-stock/clearance items stay visible (only genuinely out-of-stock items are hidden by In-stock-only).
 - **Real stock signals (v2):** products are no longer all treated as available. `stockLevelStatus`, `stockStatus`, `available`/`outOfStock` flags and "Currently Unavailable" text now mark items out of stock, and the In-stock-only filter actually filters.
-- **Smart Filter mode (new):** a labelled mode in the sidebar — "Hide unavailable + auto-load more". On the Croma listing page it hides cards marked unavailable and keeps clicking Load More as you scroll, pausing for 1 second after any mouse move so the Sort menu is not interrupted. Toggle it in the sidebar or via `window.__CRM__.smartFilter()`; a green badge shows while it runs. The deals finder is unchanged and still the default.
+- **Smart Filter mode (new):** a labelled mode in Tools — "Hide unavailable + auto-load more". On the Croma listing page it hides cards marked unavailable and keeps clicking Load More as you scroll, pausing for 1 second after any mouse move so the Sort menu is not interrupted. Toggle it in Tools or via `window.__CRM__.smartFilter()`; a green badge shows while it runs. The deals finder is unchanged and still the default.
 - **Your discount selection is preserved:** items are no longer dropped in the parser for being below the minimum discount — that filter only applies when rendering.
 - **Blank-results fix:** the parser no longer drops number/string-priced or differently-shaped items, and an empty scan now says why (check pincode / lower Min discount / try another category) instead of showing a bare "0 products".
 - **Telegram bot (new, `bot/`):** minimal Node bot using the same `api.croma.com` endpoint with your pincode from `.env`. See Bot setup below.
@@ -20,9 +20,9 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 
 ## Why v2 is stronger
 
-- **Reliability:** `api.croma.com` search + retries with exponential backoff, and empty-state diagnostics that say *why* a scan returned nothing (signed out, rate-limited, failed categories, empty categories, no pincode saved). A built-in self-test (sidebar → Self-test) runs the parser on inline samples in your browser, no network needed.
+- **Reliability:** `api.croma.com` search + retries with exponential backoff, and empty-state diagnostics that say *why* a scan returned nothing (signed out, rate-limited, failed categories, empty categories, no pincode saved). A built-in self-test (Tools → Self-test) runs the parser on inline samples in your browser, no network needed.
 - **Depth:** 3 pages per category by default (was 2), 3 parallel category workers with progress, and de-dupe across pages and categories by product id.
-- **Power features the baseline lacks:** lowest-ever + price-drop labels and Telegram alerts, saved-item price tracking with a sparkline, a cross-category "Biggest discounts" row, one-tap price bands, spec chips and savings quick picks, multi-word search (title, brand or category), multi-pincode support (comma-separated pincodes in the sidebar — first pincode with results wins per category), Smart Filter mode (hide unavailable + continuous scroll), and CSV + JSON export.
+- **Power features the baseline lacks:** lowest-ever + price-drop labels and Telegram alerts, saved-item price tracking with a sparkline, a cross-category "Biggest discounts" row, one-tap price bands, spec chips and savings quick picks, multi-word search (title, brand or category), multi-pincode support (comma-separated pincodes in Tools — first pincode with results wins per category), Smart Filter mode (hide unavailable + continuous scroll), and CSV + JSON export.
 - **Bot:** scheduled Telegram bot with a price-history state file (dedupe + price-drop + restock alerts, 30-day pruning), not just a latest-deals list.
 
 ## Features
@@ -38,7 +38,7 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 - Product search: type a product or brand and press Enter to search Croma itself, at any discount. Commas separate products (`air fryer, mixer`)
 - Filters: search (title, brand, category), category, maximum price (up to ₹2,00,000), minimum discount, stock, saved items
 - In-stock-only is on by default; turn it off to see out-of-stock items, labelled as such
-- Built-in self-test (sidebar → Self-test) checks the parser on samples, no network needed
+- Built-in self-test (Tools → Self-test) checks the parser on samples, no network needed
 - Empty-scan diagnostics say why nothing matched (signed out, rate-limited, failed categories, no pincode saved)
 - Shopping list with quantities, total and total savings
 - CSV export and copy-to-share text
@@ -61,7 +61,7 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 ## Use
 
 Open the panel and it scans right away; browse Best deals / All deals / Saved. Heart a deal to save it, Add to list to build a shopping list, and narrow results with the filter bar above the results. Open the menu (top-left) to change pincode, choose categories, turn on Smart filter, export, or run **Self-test** to check the parser without scanning.
- Smart Filter mode (Croma only): open a Croma category/search page, open Hunter, and switch on "Hide unavailable + auto-load more" in the sidebar — unavailable cards disappear and more results keep loading as you scroll.
+ Smart Filter mode (Croma only): open a Croma category/search page, open Hunter, and switch on "Hide unavailable + auto-load more" in Tools — unavailable cards disappear and more results keep loading as you scroll.
 
 ## Keyboard shortcuts
 
@@ -112,7 +112,7 @@ Uses Croma's own search API with the pincode Croma saved for you, sorted by disc
 - **Blank results / "No deals found":** read the "No deals found — here is why" message — it names the cause. Check your pincode is set on croma.com (Hunter shows it in the menu), lower Min discount, or try another category. The API is undocumented and can change.
 - **Rate-limited:** the store throttled the scan ("Rate-limited by the store") — wait a few minutes before scanning again. The bot retries 429/503 responses, then stops that run.
 - **Everything looks out of stock:** Smart Filter hides unavailable cards on the listing page; in the deals finder, turn off "In stock only" to see them.
-- **Smart Filter does nothing:** it only runs on a Croma listing/search page (not inside the Hunter panel). Open a category page, then start it from the sidebar. If Croma changed its page markup (product list id / Load More button), it will need updating — see `smartFilterTick` in `src/deals.js`.
+- **Smart Filter does nothing:** it only runs on a Croma listing/search page (not inside the Hunter panel). Open a category page, then start it from Tools. If Croma changed its page markup (product list id / Load More button), it will need updating — see `smartFilterTick` in `src/deals.js`.
 - **Login / location:** set your pincode on croma.com first; Hunter reads the one Croma saved for you (default 400049 if none is saved).
 - **Bot sends nothing on schedule:** scheduled runs start only after the repository variable `BOT_ENABLED` is `true`. A manual run from Actions always runs — tick the dry-run box to preview without sending.
 - **Bot logs "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set":** add both as repository Secrets (Settings → Secrets and variables → Actions).
