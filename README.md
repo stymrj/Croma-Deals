@@ -35,6 +35,8 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 - Saved items strip showing how much each one dropped since you saved it
 - One filter bar: Category and Brand (with counts), Price band, minimum Discount, Sort and "Available at my pincode", plus Reset
 - A setup checklist on first open
+- Auto search: runs everyday searches and your own words by itself, biggest discounts first
+- Scan presets, discount, price and sort for every scan
 - Product search: type a product or brand and press Enter to search Croma itself, at any discount. Commas separate products (`air fryer, mixer`)
 - Filters: search (title, brand, category), category, maximum price (up to ₹2,00,000), minimum discount, stock, saved items
 - In-stock-only is on by default; turn it off to see out-of-stock items, labelled as such
@@ -60,7 +62,7 @@ Scans the Croma categories you pick, sorted by discount, and shows the biggest p
 
 ## Use
 
-Open the panel and it scans right away; browse Best deals / All deals / Saved. Heart a deal to save it, Add to list to build a shopping list, and narrow results with the filter bar above the results. Open the menu (top-left) to change pincode, choose categories, turn on Smart filter, export, or run **Self-test** to check the parser without scanning.
+Open the panel and it scans right away. Press **Scan** for Top discounts, Auto search or a Deep scan of the categories you pick, with your own discount, price and sort. Browse Best deals / All deals / Saved. Heart a deal to save it, Add to list to build a shopping list, and narrow results with the filter bar above the results. Open **Tools** to change pincode, turn on Smart filter, export, or run **Self-test** to check the parser without scanning.
  Smart Filter mode (Croma only): open a Croma category/search page, open Hunter, and switch on "Hide unavailable + auto-load more" in Tools — unavailable cards disappear and more results keep loading as you scroll.
 
 ## Keyboard shortcuts
