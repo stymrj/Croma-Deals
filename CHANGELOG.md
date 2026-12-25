@@ -6,6 +6,7 @@
 - A typed search now ignores the price filter as well as the minimum discount, unless you choose one for it in the scan dialog.
 - The scan dialog keeps its place when you tap an option.
 - The Scan button opens the scan options. Before, it started the last kind of scan at once.
+- Fixed: Self-test showed no message. The search box is wider, so its hint is no longer cut off.
 
 ## v2.4.0 — 2026-12-25
 - The sidebar is gone, so deals use the full width. Export, self-test and settings open in a pop-up from the new Tools button.

@@ -527,8 +527,8 @@
       check('smart-filter helper', cromaUnavailableText('Currently Unavailable') === true && cromaUnavailableText('In Stock') === false);
     } catch (e) { lines.push('✗ self-test threw: ' + e.message); }
     S.selfTest = { pass: pass === total, summary: pass + '/' + total + ' checks passed', detail: lines.join(' · ') };
-    toast(S.selfTest.pass ? 'Self-test PASS: ' + S.selfTest.summary : 'Self-test FAIL: ' + S.selfTest.summary);
     render();
+    toast(S.selfTest.pass ? 'Self-test PASS: ' + S.selfTest.summary : 'Self-test FAIL: ' + S.selfTest.summary);
     return S.selfTest;
   }
 
@@ -650,7 +650,7 @@ header{display:flex;align-items:center;gap:10px;padding:0 16px;height:60px;flex:
 .scan-log summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--mt);margin-top:8px}.scan-log div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:12px}.scan-log div span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.scan-log div b{white-space:nowrap}.scan-log div small{flex-basis:100%;color:var(--hot)}.scan-log div.bad span{color:var(--hot)}
 .plat{font-style:normal;color:var(--mt);font-weight:600;font-size:11.5px;white-space:nowrap}
 .flag{font-size:10.5px;font-weight:800;background:var(--sf2);color:var(--hot);border-radius:5px;padding:0 6px;letter-spacing:.03em;text-transform:uppercase}
-.search{flex:1;max-width:540px;min-width:140px;position:relative;display:flex;align-items:center}
+.search{flex:99;max-width:540px;min-width:140px;position:relative;display:flex;align-items:center}
 .search .i{position:absolute;left:13px;color:#7a808c;pointer-events:none}
 .search input{width:100%;height:38px;border:1px solid var(--bd);border-radius:8px;padding:0 92px 0 38px;background:var(--sf2);color:var(--tx);outline:0;font-size:13px;transition:border-color .15s,background .15s}
 .search input:focus{border-color:var(--pr);background:var(--sf)}
